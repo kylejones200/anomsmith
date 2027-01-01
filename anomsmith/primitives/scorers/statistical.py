@@ -210,7 +210,9 @@ class IQRScorer(BaseScorer):
             # For outliers: use max distance from bounds
             # For normal: use negative min distance to nearest bound
             outlier_scores = np.maximum(max_dist_lower, max_dist_upper)
-            normal_scores = -np.minimum(max_dist_lower, max_dist_upper)
+            normal_scores = -np.min(
+                np.minimum(values - lower_bound, upper_bound - values), axis=1
+            )
 
             # Normalize by max IQR
             scale = self.iqr_.max() + NUMERICAL_EPSILON

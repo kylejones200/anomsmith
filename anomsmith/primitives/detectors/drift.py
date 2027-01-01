@@ -80,6 +80,11 @@ class ARIMADriftDetector(BaseDetector):
         )
         self._fitted = False
 
+    @property
+    def _n_warmup(self) -> int:
+        """Leading points with no usable one-step forecast."""
+        return max(1, self.order[1])
+
     def fit(
         self,
         y: np.ndarray | pd.Series | SeriesLike,
@@ -112,7 +117,7 @@ class ARIMADriftDetector(BaseDetector):
             self.fitted_model_ = self.model_.fit()  # type: ignore
             # Compute residual standard deviation for threshold
             residuals = self.fitted_model_.resid  # type: ignore
-            self.residual_std_ = float(np.std(residuals))
+            self.residual_std_ = float(np.std(residuals[self._n_warmup :]))
             self._fitted = True
             logger.debug(
                 f"Fitted ARIMADriftDetector: residual_std={self.residual_std_:.4f}"
@@ -153,16 +158,15 @@ class ARIMADriftDetector(BaseDetector):
             raise ValueError("Model must be fitted before scoring. Call fit() first.")
 
         try:
-            # Use fitted model's predict method
-            forecast = self.fitted_model_.predict(
-                start=1, end=len(values), dynamic=False
-            )  # type: ignore
-            # Compute residuals (actual - forecast)
-            residuals = values[1:] - forecast
+            # Run the fitted parameters over the scored series. The fitted results
+            # object only forecasts the training series.
+            applied = self.fitted_model_.apply(values)  # type: ignore
+            # One-step-ahead residuals, one per point
+            residuals = np.asarray(applied.resid)
             # Score is absolute residual normalized by residual std
             scores = np.abs(residuals) / (self.residual_std_ + NUMERICAL_EPSILON)
-            # Pad first value (no prediction for first point)
-            scores = np.concatenate([[0.0], scores])
+            # No usable forecast until the series has been differenced
+            scores[: self._n_warmup] = 0.0
         except Exception as e:
             logger.exception("Error generating ARIMA forecast: %s", e)
             raise
