@@ -33,7 +33,9 @@ def budget_threshold(scores: np.ndarray, max_incidents: int, cooldown: int) -> f
     """Lowest threshold that keeps ``scores > threshold`` within max_incidents.
 
     Points are admitted from the highest score down. Hits no more than ``cooldown``
-    points apart count as one incident.
+    points apart count as one incident. Lowering the threshold first adds incidents
+    and then merges them, so a count within budget can also mean one endless incident.
+    If the count never exceeds the budget, the search stops where it peaked.
 
     Args:
         scores: Scores on data taken to be normal
@@ -45,8 +47,10 @@ def budget_threshold(scores: np.ndarray, max_incidents: int, cooldown: int) -> f
     """
     admitted: list[int] = []
     reach = cooldown + 1
+    order = np.argsort(-scores, kind="stable")
     gaps = 0
-    for i in np.argsort(-scores, kind="stable"):
+    most, most_at = -1, 0
+    for rank, i in enumerate(order):
         at = bisect.bisect(admitted, int(i))
         left = admitted[at - 1] if at > 0 else None
         right = admitted[at] if at < len(admitted) else None
@@ -56,8 +60,11 @@ def budget_threshold(scores: np.ndarray, max_incidents: int, cooldown: int) -> f
         gaps -= _splits(left, right, reach)
         if gaps + 1 > max_incidents:
             return float(scores[i])
+        if gaps > most:
+            most, most_at = gaps, rank
         admitted.insert(at, int(i))
-    return float(scores.min())
+    # Keep the points admitted up to the peak, and exclude the next one down.
+    return float(scores[order[min(most_at + 1, len(order) - 1)]])
 
 
 class IncidentDetector(BaseDetector):
@@ -78,7 +85,8 @@ class IncidentDetector(BaseDetector):
         per: Length of the period, as a number of points or a pandas offset such as
             "7D". An offset needs a DatetimeIndex on the training series.
         cooldown: Quiet points that close an incident. One window is a good default
-            with ``WindowedDetector``.
+            with ``WindowedDetector``. Must be short next to the spacing the budget
+            implies, or separate false alarms merge and cannot be counted.
         release_quantile: Training score quantile below which an incident can close.
 
     Attributes:
@@ -152,6 +160,16 @@ class IncidentDetector(BaseDetector):
             Self for method chaining
         """
         period = self._points_per_period(y)
+        # Random hits at rate r, merged over a cooldown c, form r * exp(-r * c)
+        # incidents per point. That never exceeds 1 / (e * c), so a looser budget
+        # than this cannot be met by any threshold.
+        spacing = period / self.false_alarms
+        if spacing < np.e * (self.cooldown + 1):
+            raise ValueError(
+                f"The budget allows an incident every {spacing:.0f} points, too close "
+                f"together to count with cooldown={self.cooldown}. Use a cooldown "
+                f"below {max(spacing / np.e - 1, 0):.0f} or a tighter budget."
+            )
         detector = self.detector.clone()
         assert isinstance(detector, BaseDetector | BaseScorer)
         detector.fit(y)

@@ -19,6 +19,8 @@ def test_threshold_is_the_lowest_within_budget(cooldown: int, allowed: int) -> N
 
     t = budget_threshold(scores, allowed, cooldown)
     assert incidents(t) <= allowed
+    if allowed * np.e * (cooldown + 1) > len(scores):
+        return  # the count may peak below this budget, covered separately
     # Admitting the next score down breaks the budget.
     assert incidents(np.nextafter(t, -np.inf)) > allowed
 
@@ -88,3 +90,30 @@ def test_no_incidents_and_bad_arguments() -> None:
     for kw in ({"false_alarms": 0}, {"per": 0}, {"cooldown": -1}):
         with pytest.raises(ValueError):
             IncidentDetector(ZScoreScorer(), **kw)  # type: ignore[arg-type]
+
+
+def test_merging_does_not_collapse_the_threshold() -> None:
+    # 30 incidents never fit in 300 points with this cooldown, so the count peaks
+    # below the budget and then falls to one incident covering everything.
+    scores = np.random.default_rng(6).normal(size=300)
+    t = budget_threshold(scores, 30, cooldown=20)
+    assert np.mean(scores > t) < 0.25
+    assert len(_runs(scores > t, 20)[0]) > 1
+
+
+def test_budget_too_loose_for_cooldown_is_rejected() -> None:
+    y = np.random.default_rng(7).normal(size=2000)
+    with pytest.raises(ValueError, match="cooldown"):
+        IncidentDetector(ZScoreScorer(), false_alarms=2, per=168, cooldown=50).fit(y)
+
+
+def test_incident_is_about_as_long_as_the_anomaly() -> None:
+    index = pd.date_range("2026-01-01", periods=3000, freq="h")
+    noise = np.random.default_rng(0).normal(0, 0.05, 3000)
+    y = pd.Series(np.sin(np.arange(3000) / 8) + noise, index=index)
+    y.iloc[2500:2550] = 0.0
+    inner = WindowedDetector(PCADetector(), 50)
+    det = IncidentDetector(inner, false_alarms=1, per="30D", cooldown=50)
+    row = det.fit(y[:1500]).incidents(y[1500:]).nlargest(1, "peak_score").iloc[0]
+    assert index[2490] <= row["start"] <= index[2550]
+    assert row["n_points"] < 250
