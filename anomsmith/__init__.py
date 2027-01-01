@@ -36,6 +36,7 @@ from anomsmith.primitives.detectors.ensemble import (
     VotingEnsemble,
     VotingEnsembleDetector,
 )
+from anomsmith.primitives.detectors.incident import IncidentDetector
 from anomsmith.primitives.detectors.ml import (
     IsolationForestDetector,
     LOFDetector,
@@ -121,6 +122,7 @@ _BASE_EXPORTS = [
     "EnsembleDetector",
     "WaveletDenoiser",
     "WindowedDetector",
+    "IncidentDetector",
     "LSTMAutoencoderDetector",
     "PyTorchAutoencoderDetector",
     # Platform (merged Anomaly Detection Toolkit PM stack)

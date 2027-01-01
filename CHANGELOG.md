@@ -9,6 +9,9 @@ All notable changes to this project will be documented in this file.
 - `WindowedDetector` runs any detector or scorer on sliding windows and maps the
   result back to points. `align="causal"` uses only past values, `align="center"`
   is for offline analysis.
+- `IncidentDetector` turns any detector's scores into start-and-end incidents under a
+  false-alarm budget, such as 1 per 10,000 points or 2 per "7D". It replaces
+  `contamination` as the way to set an alert threshold.
 
 ### Fixed
 

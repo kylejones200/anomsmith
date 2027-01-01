@@ -12,6 +12,7 @@ from anomsmith.primitives.detectors.ensemble import (
     VotingEnsemble,
     VotingEnsembleDetector,
 )
+from anomsmith.primitives.detectors.incident import IncidentDetector
 from anomsmith.primitives.detectors.ml import (
     IsolationForestDetector,
     LOFDetector,
@@ -37,4 +38,5 @@ __all__ = [
     "PyTorchAutoencoderDetector",
     "ARIMADriftDetector",
     "WindowedDetector",
+    "IncidentDetector",
 ]
