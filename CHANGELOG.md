@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- `WindowedDetector` runs any detector or scorer on sliding windows and maps the
+  result back to points. `align="causal"` uses only past values, `align="center"`
+  is for offline analysis.
+
 ### Fixed
 
 - `import anomsmith` failed after a plain `pip install` that resolved timesmith 0.1.2,

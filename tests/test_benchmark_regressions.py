@@ -1,12 +1,16 @@
 """Regressions found by running every detector on TSB-AD."""
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from anomsmith import (
     ARIMADriftDetector,
     IQRScorer,
+    IsolationForestDetector,
     PCADetector,
+    WindowedDetector,
+    ZScoreScorer,
 )
 
 
@@ -63,3 +67,53 @@ def test_iqr_ranks_inliers_and_keeps_sign() -> None:
     y = np.arange(101, dtype=float)
     scores = IQRScorer().fit(y).score(np.array([50.0, 90.0, 1000.0])).scores
     assert scores[0] < scores[1] < 0 < scores[2]
+
+
+class TestWindowedDetector:
+    def test_finds_shape_anomaly_that_pointwise_misses(self) -> None:
+        y = _sine(1000)
+        y[700:750] = 0.0  # inside the normal range, wrong shape
+        mask = np.zeros(1000, bool)
+        mask[700:750] = True
+        det = WindowedDetector(PCADetector(n_components=0.99), 50).fit(y[:500])
+        windowed = det.score(y).scores
+        pointwise = ZScoreScorer().fit(y[:500]).score(y).scores
+        assert windowed[mask].mean() > 5 * windowed[~mask].mean()
+        assert pointwise[mask].mean() < pointwise[~mask].mean()
+
+    @pytest.mark.parametrize("channels", [1, 3])
+    def test_causal_scores_ignore_the_future(self, channels: int) -> None:
+        x = np.random.default_rng(4).normal(size=(400, channels))
+        det = WindowedDetector(IsolationForestDetector(random_state=0, n_jobs=1), 20)
+        det.fit(x[:200])
+        full, early = det.score(x).scores, det.score(x[:300]).scores
+        np.testing.assert_allclose(full[:300], early)
+
+    def test_center_alignment(self) -> None:
+        y = np.zeros(101)
+        y[50] = 1.0
+        det = WindowedDetector(ZScoreScorer(), 11, align="center").fit(np.zeros(50))
+        hit = np.flatnonzero(det.score(y).scores)
+        assert (hit[0], hit[-1]) == (45, 55)
+
+    @pytest.mark.parametrize("align", ["causal", "center"])
+    @pytest.mark.parametrize("window", [1, 2, 7])
+    def test_index_length_and_batching(self, align: str, window: int) -> None:
+        y = pd.Series(_sine(300), index=pd.date_range("2026-01-01", periods=300))
+        kw = {"window_size": window, "align": align}
+        base = PCADetector(score_method="mahalanobis")
+        a = WindowedDetector(base, **kw).fit(y)
+        b = WindowedDetector(base, batch_size=17, **kw).fit(y)
+        view = a.score(y)
+        assert view.index.equals(y.index)
+        np.testing.assert_allclose(view.scores, b.score(y).scores)
+        assert len(a.predict(y).labels) == 300
+        assert not base.is_fitted
+
+    def test_errors(self) -> None:
+        with pytest.raises(ValueError, match="fewer than"):
+            WindowedDetector(ZScoreScorer(), 50).fit(np.zeros(10))
+        with pytest.raises(TypeError, match="no threshold"):
+            WindowedDetector(ZScoreScorer(), 5).fit(_sine()).predict(_sine())
+        with pytest.raises(ValueError, match="align"):
+            WindowedDetector(ZScoreScorer(), 5, align="left")  # type: ignore[arg-type]
