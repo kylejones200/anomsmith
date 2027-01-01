@@ -43,6 +43,7 @@ from anomsmith.primitives.detectors.ml import (
 )
 from anomsmith.primitives.detectors.pca import PCADetector
 from anomsmith.primitives.detectors.wavelet import WaveletDenoiser, WaveletDetector
+from anomsmith.primitives.detectors.windowed import WindowedDetector
 from anomsmith.primitives.scorers.robust_zscore import RobustZScoreScorer
 from anomsmith.primitives.scorers.seasonal import SeasonalBaselineScorer
 from anomsmith.primitives.scorers.statistical import IQRScorer, ZScoreScorer
@@ -119,6 +120,7 @@ _BASE_EXPORTS = [
     "ScoreCombiningEnsembleDetector",
     "EnsembleDetector",
     "WaveletDenoiser",
+    "WindowedDetector",
     "LSTMAutoencoderDetector",
     "PyTorchAutoencoderDetector",
     # Platform (merged Anomaly Detection Toolkit PM stack)

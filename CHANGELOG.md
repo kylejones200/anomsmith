@@ -4,7 +4,31 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
-(nothing yet)
+### Added
+
+- `WindowedDetector` runs any detector or scorer on sliding windows and maps the
+  result back to points. `align="causal"` uses only past values, `align="center"`
+  is for offline analysis.
+
+### Fixed
+
+- `import anomsmith` failed after a plain `pip install` that resolved timesmith 0.1.2,
+  which needs networkx at import. `networkx` is now a core dependency and CI imports
+  the package from a bare install.
+- `ARIMADriftDetector.score` raised a shape error on every series. It now scores the
+  series it is given, using one-step-ahead residuals. The start-up residual no longer
+  inflates `residual_std_`.
+- `PCADetector` in Mahalanobis mode raised `LinAlgError` with one retained component.
+- `PCADetector` in reconstruction mode scored every point zero when all components were
+  retained, which always happened on a single channel. It now logs a warning and uses
+  Mahalanobis distance. `score_method_` reports the method in use.
+- `IQRScorer` scored every inlier zero. Inliers now score the negative distance to the
+  nearest fence, as documented. Outlier scores are unchanged.
+
+### Breaking Changes
+
+- Python 3.11 is the declared minimum. The package already failed to import on 3.9 and
+  3.10.
 
 ## [0.0.4] - 2026-07-16
 

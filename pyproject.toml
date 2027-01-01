@@ -8,12 +8,13 @@ version = "0.0.4"
 description = "Anomaly detection workflows that turn time series signals into actionable decisions"
 readme = "README.md"
 license = "MIT"
-requires-python = ">=3.9"
+requires-python = ">=3.11"
 dependencies = [
     "numpy>=1.20.0",
     "pandas>=1.3.0",
     "scikit-learn>=1.0.0",
     "timesmith>=0.1.0,<1.0.0",  # Pin minimum version, conservative upper bound
+    "networkx>=3.2",  # timesmith 0.1.2 fails at import without it
 ]
 authors = [
   { name = "Kyle T. Jones", email = "kyletjones@gmail.com" }

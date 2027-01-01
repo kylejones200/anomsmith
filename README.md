@@ -1,7 +1,7 @@
 # Anomsmith
 
 [![PyPI version](https://badge.fury.io/py/anomsmith.svg)](https://badge.fury.io/py/anomsmith)
-[![Python 3.9+](https://img.shields.io/badge/python-3.9+-blue.svg)](https://www.python.org/downloads/)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Tests](https://github.com/kylejones200/anomsmith/workflows/Tests/badge.svg)](https://github.com/kylejones200/anomsmith/actions)
 [![Documentation](https://readthedocs.org/projects/anomsmith/badge/?version=latest)](https://anomsmith.readthedocs.io/)
@@ -27,7 +27,7 @@ Install only what you need to keep environments small and reproducible.
 
 | Extra | Purpose | Notable dependencies |
 |-------|---------|----------------------|
-| *(core)* | Default PyPI install | `numpy`, `pandas`, `scikit-learn`, `timesmith` |
+| *(core)* | Default PyPI install | `numpy`, `pandas`, `scikit-learn`, `timesmith`, `networkx` |
 | `dev` | Tests, Ruff, Mypy, coverage | `pytest`, `pytest-cov`, `ruff`, `mypy` |
 | `deep` | Neural detectors / classifiers | `tensorflow`, `torch` |
 | `wavelet` | `WaveletDetector` | `PyWavelets` |

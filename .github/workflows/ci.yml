@@ -23,6 +23,17 @@ jobs:
         with:
           python-version: '3.12'
 
+      # The dev extra can hide a missing core dependency, so import from a bare install.
+      # pip and uv can resolve timesmith to different versions, so check both.
+      - name: Clean install imports
+        run: |
+          python -m venv /tmp/clean-pip
+          /tmp/clean-pip/bin/pip install -q .
+          cd /tmp && /tmp/clean-pip/bin/python -c "import anomsmith"
+          uv venv -p 3.12 /tmp/clean-uv
+          uv pip install -p /tmp/clean-uv/bin/python "$GITHUB_WORKSPACE"
+          /tmp/clean-uv/bin/python -c "import anomsmith"
+
       - name: Install deps
         run: uv pip install --system -e ".[dev]"
 

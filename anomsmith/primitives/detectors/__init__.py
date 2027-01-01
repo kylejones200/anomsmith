@@ -19,6 +19,7 @@ from anomsmith.primitives.detectors.ml import (
 )
 from anomsmith.primitives.detectors.pca import PCADetector
 from anomsmith.primitives.detectors.wavelet import WaveletDenoiser, WaveletDetector
+from anomsmith.primitives.detectors.windowed import WindowedDetector
 
 __all__ = [
     "ChangePointDetector",
@@ -35,4 +36,5 @@ __all__ = [
     "LSTMAutoencoderDetector",
     "PyTorchAutoencoderDetector",
     "ARIMADriftDetector",
+    "WindowedDetector",
 ]

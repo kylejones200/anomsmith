@@ -44,7 +44,9 @@ class PCADetector(BaseDetector):
             select the number of components such that the amount of variance
             that needs to be explained is greater than the percentage specified.
         score_method: Method for computing anomaly scores:
-            - 'reconstruction': Use reconstruction error
+            - 'reconstruction': Use reconstruction error. Falls back to
+              'mahalanobis' when every component is retained, which is always the
+              case for a single channel. See ``score_method_`` for the one in use.
             - 'mahalanobis': Use Mahalanobis distance in PC space
             - 'both': Use both and return average
         contamination: Expected proportion of outliers in the data (used for threshold)
@@ -67,6 +69,8 @@ class PCADetector(BaseDetector):
         self.pca_: PCA | None = None
         self.scaler_ = StandardScaler()
         self.threshold_: float | None = None
+        # Method in use after fit, which differs from score_method on fallback
+        self.score_method_: str = score_method
         self.mean_: np.ndarray | None = None
         self.cov_: np.ndarray | None = None
         # Normalization parameters for "both" method (stored during fit to avoid leakage)
@@ -118,7 +122,22 @@ class PCADetector(BaseDetector):
 
         # Compute statistics in PC space for Mahalanobis distance
         self.mean_ = np.mean(X_pca, axis=0)
-        self.cov_ = np.cov(X_pca.T)
+        # np.cov returns a 0-d array for a single component
+        self.cov_ = np.atleast_2d(np.cov(X_pca.T))
+
+        # With every component retained there is no residual subspace, so the
+        # reconstruction error is zero for any input and ranks nothing.
+        self.score_method_ = self.score_method
+        if (
+            self.score_method == "reconstruction"
+            and self.pca_.n_components_ >= X_scaled.shape[1]
+        ):
+            self.score_method_ = "mahalanobis"
+            logger.warning(
+                "PCADetector retained all %d components, so reconstruction error is "
+                "always zero. Scoring with Mahalanobis distance instead.",
+                X_scaled.shape[1],
+            )
 
         # Compute threshold based on training data
         scores = self._compute_scores(X_scaled, X_pca)
@@ -192,13 +211,15 @@ class PCADetector(BaseDetector):
         Returns:
             Anomaly scores
         """
-        if self.score_method == "reconstruction":
+        # Models pickled before score_method_ existed do not have it
+        method = getattr(self, "score_method_", self.score_method)
+        if method == "reconstruction":
             # Reconstruction error
             X_reconstructed = self.pca_.inverse_transform(X_pca)  # type: ignore
             reconstruction_error = np.sum((X_scaled - X_reconstructed) ** 2, axis=1)
             return reconstruction_error
 
-        elif self.score_method == "mahalanobis":
+        elif method == "mahalanobis":
             # Mahalanobis distance in PC space
             if self.mean_ is None or self.cov_ is None:
                 raise ValueError(
@@ -221,7 +242,7 @@ class PCADetector(BaseDetector):
 
             return mahalanobis_dist
 
-        elif self.score_method == "both":
+        elif method == "both":
             # Average of both methods
             recon_scores = self._compute_scores_with_method(
                 X_scaled, X_pca, "reconstruction"
@@ -274,7 +295,7 @@ class PCADetector(BaseDetector):
             return (recon_norm + maha_norm) / 2
 
         else:
-            raise ValueError(f"Unknown score_method: {self.score_method}")
+            raise ValueError(f"Unknown score_method: {method}")
 
     def _compute_scores_with_method(
         self, X_scaled: np.ndarray, X_pca: np.ndarray, method: str
